@@ -24,7 +24,7 @@ import {
 import { createClearMemoryTool, createMemoryTool } from './tools/memory';
 import { createMyAliasTool } from './tools/my-alias';
 import { tracePolicy } from './trace-data';
-import { chatTelemetry } from './trace-integration';
+import { chatTelemetry, recordToolOutcome } from './trace-integration';
 
 export const chatGeneration = async (
   messages: Array<ModelMessage>,
@@ -151,6 +151,7 @@ export const chatGeneration = async (
     ...(tracing
       ? {
           onChunk: recordChunk,
+          onToolExecutionEnd: recordToolOutcome,
           onError: () =>
             logger.warn(
               { event: 'ai.generation_stream_failed' },

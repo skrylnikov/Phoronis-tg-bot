@@ -39,7 +39,11 @@ export interface AiObservationOptions {
 }
 
 function normalizeValue(value: unknown): string | undefined {
-  if (typeof value === 'string') return value.slice(0, 200);
+  if (typeof value === 'string') {
+    let bounded = value.slice(0, 198);
+    while (JSON.stringify(bounded).length > 200) bounded = bounded.slice(0, -1);
+    return bounded;
+  }
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   if (typeof value === 'boolean') return String(value);
   return undefined;
@@ -123,8 +127,6 @@ export function updateAiObservation(
             : {}),
         };
     observation.update({ ...technical, ...content });
-    if (input !== undefined || output !== undefined)
-      observation.setTraceIO(content);
   } catch {
     logger.warn(
       { event: 'telemetry.observation_update_failed' },

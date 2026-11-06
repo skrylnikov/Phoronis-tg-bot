@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { gunzipSync } from 'node:zlib';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { configureGlobalLogger } from '@langfuse/core';
 import { resourceFromAttributes } from '@opentelemetry/resources';
@@ -8,7 +9,7 @@ import { stepCountIs, streamText, tool, wrapLanguageModel } from 'ai';
 import { z } from 'zod';
 import { updateAiObservation, withAiObservation } from '../ai/langfuse';
 import { sanitizeTraceData, tracePolicy } from '../ai/trace-data';
-import { chatTelemetry } from '../ai/trace-integration';
+import { chatTelemetry, recordToolOutcome } from '../ai/trace-integration';
 import { AiTraceProcessor } from '../ai/trace-processor';
 import { createRuntimeShutdown } from '../runtime-shutdown';
 
@@ -37,14 +38,20 @@ interface WireBatch {
 }
 function attributes(span: WireSpan): Record<string, unknown> {
   return Object.fromEntries(
-    span.attributes.map(({ key, value }) => [
-      key,
-      value.stringValue ??
+    span.attributes.map(({ key, value }) => {
+      const decoded =
+        value.stringValue ??
         value.intValue ??
         value.doubleValue ??
         value.boolValue ??
-        value.arrayValue,
-    ]),
+        value.arrayValue;
+      return [
+        key,
+        /^langfuse\.(?:trace|observation)\.metadata\./.test(key)
+          ? JSON.parse(String(decoded))
+          : decoded,
+      ];
+    }),
   );
 }
 
@@ -63,7 +70,15 @@ export async function runLangfuseSmoke(): Promise<
       return;
     }
     assert.equal(request.url, '/api/public/otel/v1/traces');
-    batches.push(JSON.parse(Buffer.concat(chunks).toString()) as WireBatch);
+    const body = Buffer.concat(chunks);
+    batches.push(
+      JSON.parse(
+        (request.headers['content-encoding'] === 'gzip'
+          ? gunzipSync(body)
+          : body
+        ).toString(),
+      ) as WireBatch,
+    );
     response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
   });
   await new Promise<void>((resolve) =>
@@ -275,6 +290,7 @@ export async function runLangfuseSmoke(): Promise<
             policy.partialText = (policy.partialText ?? '') + chunk.text;
         },
         onError: () => {},
+        onToolExecutionEnd: recordToolOutcome,
       });
       let partial = '';
       try {
@@ -345,8 +361,6 @@ export async function runLangfuseSmoke(): Promise<
     for (const key of [
       'langfuse.observation.input',
       'langfuse.observation.output',
-      'langfuse.trace.input',
-      'langfuse.trace.output',
     ])
       assert(rootAttrs[key], `missing ${key}`);
     const generations = spans.filter(
@@ -487,6 +501,13 @@ export async function runLangfuseSmoke(): Promise<
           attributes(span)['langfuse.observation.type'] === 'tool' &&
           span.status?.code === 2,
       ).length >= 2,
+      JSON.stringify(
+        privateSpans.map((span) => ({
+          name: span.name,
+          type: attributes(span)['langfuse.observation.type'],
+          status: span.status?.code,
+        })),
+      ),
     );
     assert(privateGeneration);
     assert(

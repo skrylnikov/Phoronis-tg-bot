@@ -52,11 +52,11 @@ describe('trace diagnostic copies', () => {
         throw new Error('PRIVATE SENTINEL');
       },
     });
-    const observation = { update: vi.fn(), setTraceIO: vi.fn() };
+    const observation = { update: vi.fn() };
     expect(() =>
       updateAiObservation(observation as never, { input }),
     ).not.toThrow();
-    expect(observation.setTraceIO).not.toHaveBeenCalled();
+    expect(observation.update).not.toHaveBeenCalled();
   });
 
   it('handles cycles and caps escaped Unicode with valid JSON', () => {

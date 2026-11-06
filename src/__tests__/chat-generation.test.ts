@@ -104,7 +104,7 @@ describe('chat history tool selection', () => {
   });
 
   it('records actual model input and final unformatted output', async () => {
-    const trace = { update: vi.fn(), setTraceIO: vi.fn() };
+    const trace = { update: vi.fn() };
 
     await chatGeneration(
       [
@@ -125,19 +125,20 @@ describe('chat history tool selection', () => {
       }),
     );
     const call = streamText.mock.calls[0][0];
-    expect(trace.setTraceIO).toHaveBeenCalledWith({
-      input: { instructions: call.instructions, messages: call.messages },
-    });
+    expect(trace.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: { instructions: call.instructions, messages: call.messages },
+      }),
+    );
     expect(call.instructions[0]).toMatchObject({
       role: 'system',
       content: 'PRIVATE PROMPT',
     });
     expect(call.instructions[1].content).toContain('aliasContext');
-    expect(trace.setTraceIO).toHaveBeenCalledWith({ output: 'Готово' });
   });
 
   it('excludes private content and enables native content guards', async () => {
-    const trace = { update: vi.fn(), setTraceIO: vi.fn() };
+    const trace = { update: vi.fn() };
     await tracePolicy.run({ privateMode: true }, () =>
       chatGeneration(
         [{ role: 'user', content: 'PRIVATE SENTINEL' }],
@@ -161,8 +162,7 @@ describe('chat history tool selection', () => {
 
   it('records output only after stream completion and tolerates telemetry failure', async () => {
     const trace = {
-      update: vi.fn(),
-      setTraceIO: vi.fn(() => {
+      update: vi.fn().mockImplementation(() => {
         throw new Error('telemetry');
       }),
     };

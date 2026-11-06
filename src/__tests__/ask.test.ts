@@ -65,7 +65,7 @@ describe('askController', () => {
     await askController(context);
 
     expect(reply).toHaveBeenCalledWith('Использование: /ask ваш вопрос', {
-      receiver_user_id: 123,
+      ephemeral_message_parameters: { receiver_user_id: 123 },
       reply_parameters: { ephemeral_message_id: 321 },
     });
     expect(aiController).not.toHaveBeenCalled();

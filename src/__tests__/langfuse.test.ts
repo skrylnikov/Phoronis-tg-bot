@@ -8,10 +8,18 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@langfuse/tracing', () => mocks);
 vi.mock('../logger', () => ({ logger: { warn: vi.fn() } }));
 
-import { withAiObservation } from '../ai/langfuse';
+import { normalizeAiMetadata, withAiObservation } from '../ai/langfuse';
 import { tracePolicy } from '../ai/trace-data';
 
 describe('AI Langfuse observation helper', () => {
+  it('bounds escaped metadata by its v6 JSON-encoded length', () => {
+    const value = '"\\😀'.repeat(100);
+    const metadata = normalizeAiMetadata({ threadId: value });
+    expect(metadata.threadId.length).toBeGreaterThan(0);
+    expect(value.startsWith(metadata.threadId)).toBe(true);
+    expect(JSON.stringify(metadata.threadId).length).toBeLessThanOrEqual(200);
+  });
+
   it('propagates correlation and only safe bounded metadata', async () => {
     const observation = { update: vi.fn() };
     mocks.startActiveObservation.mockImplementation(async (_name, callback) =>

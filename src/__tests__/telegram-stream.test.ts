@@ -33,8 +33,13 @@ function createContext(
   });
   const reply = vi.fn().mockImplementation((_text, options) =>
     Promise.resolve({
-      message_id: options?.receiver_user_id ? 0 : 100,
-      ephemeral_message_id: options?.receiver_user_id ? 501 : undefined,
+      message_id: options?.ephemeral_message_parameters?.receiver_user_id
+        ? 0
+        : 100,
+      ephemeral_message_id: options?.ephemeral_message_parameters
+        ?.receiver_user_id
+        ? 501
+        : undefined,
       date: 10,
       from: { id: 999 },
     }),

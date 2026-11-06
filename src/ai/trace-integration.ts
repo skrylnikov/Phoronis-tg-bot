@@ -1,6 +1,6 @@
 import { LangfuseVercelAiSdkIntegration } from '@langfuse/vercel-ai-sdk';
 import { SpanStatusCode } from '@opentelemetry/api';
-import type { Telemetry } from 'ai';
+import type { Telemetry, ToolExecutionEndEvent } from 'ai';
 import { logger } from '../logger';
 import { tracePolicy } from './trace-data';
 
@@ -36,15 +36,49 @@ export function isolateTelemetry(integration: Telemetry): Telemetry {
   });
 }
 
+// Application callbacks see tool outcomes before the SDK's private-mode redaction.
+export function recordToolOutcome(event: ToolExecutionEndEvent): void {
+  try {
+    let output: unknown =
+      event.toolOutput.type === 'tool-result'
+        ? event.toolOutput.output
+        : undefined;
+    if (typeof output === 'string') {
+      try {
+        output = JSON.parse(output);
+      } catch {}
+    }
+    if (
+      event.toolOutput.type === 'tool-error' ||
+      (output !== null && typeof output === 'object' && 'error' in output)
+    ) {
+      tracePolicy
+        .getStore()
+        ?.toolSpans?.get(event.toolCall.toolCallId)
+        ?.setStatus({
+          code: SpanStatusCode.ERROR,
+          message: 'Tool execution failed',
+        });
+    }
+  } catch {
+    logger.warn(
+      { event: 'telemetry.tool_outcome_failed' },
+      'Tool telemetry failed',
+    );
+  }
+}
+
 class ChatTelemetry extends LangfuseVercelAiSdkIntegration {
   override onError(error: unknown): void {
     const policy = tracePolicy.getStore();
     if (policy?.modelSpan) {
       policy.modelSpan.setAttributes({
-        'langfuse.observation.metadata.partial': Boolean(policy.partialText),
-        'langfuse.observation.metadata.finishReason': policy.cancelled
-          ? 'cancelled'
-          : 'error',
+        'langfuse.observation.metadata.partial': JSON.stringify(
+          Boolean(policy.partialText),
+        ),
+        'langfuse.observation.metadata.finishReason': JSON.stringify(
+          policy.cancelled ? 'cancelled' : 'error',
+        ),
       });
       if (!policy.privateMode && policy.partialText)
         policy.modelSpan.setAttribute(
@@ -59,27 +93,8 @@ class ChatTelemetry extends LangfuseVercelAiSdkIntegration {
   override onToolExecutionEnd(
     event: Parameters<LangfuseVercelAiSdkIntegration['onToolExecutionEnd']>[0],
   ): void {
-    const policy = tracePolicy.getStore();
-    let output: unknown =
-      event.toolOutput.type === 'tool-result'
-        ? event.toolOutput.output
-        : undefined;
-    if (typeof output === 'string') {
-      try {
-        output = JSON.parse(output);
-      } catch {}
-    }
-    if (
-      event.toolOutput.type === 'tool-error' ||
-      (output !== null && typeof output === 'object' && 'error' in output)
-    ) {
-      policy?.toolSpans?.get(event.toolCall.toolCallId)?.setStatus({
-        code: SpanStatusCode.ERROR,
-        message: 'Tool execution failed',
-      });
-    }
     super.onToolExecutionEnd(event);
-    policy?.toolSpans?.delete(event.toolCall.toolCallId);
+    tracePolicy.getStore()?.toolSpans?.delete(event.toolCall.toolCallId);
   }
 
   override onLanguageModelCallStart(

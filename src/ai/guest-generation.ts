@@ -129,7 +129,7 @@ export async function generateGuestResponse(input: {
       userList.map((user) => getAliasContext(aliasChatId, user)),
     );
 
-    const currentMessageId = message.message_id > 0 ? message.message_id : 0;
+    const currentMessageId = Math.max(message.message_id, 0);
     const recentChatContext =
       !privateMode && isGroup && !referenceText
         ? await getRecentPublicChatContext(ctx.chatId, currentMessageId)

@@ -6,7 +6,7 @@ import {
   SpanStatusCode,
 } from '@opentelemetry/api';
 import { resourceFromAttributes } from '@opentelemetry/resources';
-import type { ReadableSpan, Span } from '@opentelemetry/sdk-trace-base';
+import type { ReadableSpan, Span } from '@opentelemetry/sdk-trace';
 import { logger } from '../logger';
 import { sanitizeTraceData, tracePolicy } from './trace-data';
 
@@ -115,9 +115,9 @@ export class AiTraceProcessor extends LangfuseSpanProcessor {
         attributes['langfuse.observation.usage_details'] =
           JSON.stringify(usage);
         attributes['langfuse.observation.metadata.providerCacheRead'] =
-          usage.cache_read_input_tokens ?? 'unavailable';
+          JSON.stringify(usage.cache_read_input_tokens ?? 'unavailable');
         attributes['langfuse.observation.metadata.providerCacheWrite'] =
-          usage.cache_creation_input_tokens ?? 'unavailable';
+          JSON.stringify(usage.cache_creation_input_tokens ?? 'unavailable');
       } else {
         // Aggregate SDK spans are containers; only actual model calls are billable.
         for (const key of Object.keys(attributes))
@@ -148,7 +148,7 @@ export class AiTraceProcessor extends LangfuseSpanProcessor {
       }
       if (privateMode)
         attributes['langfuse.observation.metadata.contentExcludedReason'] =
-          'private-mode';
+          JSON.stringify('private-mode');
       const toolOutput = parsed(
         parsed(span.attributes['gen_ai.tool.call.result']),
       );

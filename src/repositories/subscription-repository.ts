@@ -214,6 +214,7 @@ export async function activatePaymentWithSubscription(input: {
 
     const currentEndsAt = activeSubscriptions.reduce(
       (latest, subscription) =>
+        // biome-ignore lint/complexity/useMathMinMax: Preserve the Date instance; Math.max returns a number.
         subscription.endsAt > latest ? subscription.endsAt : latest,
       input.now,
     );

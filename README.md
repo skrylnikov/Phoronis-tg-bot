@@ -52,6 +52,8 @@ src/
 
 ## Development
 
+Требуется Bun 1.4.4 или новее; Docker и CI закреплены на 1.4.4. Для unit-тестов через Vitest 5 требуется Node.js 22.12+ (или совместимая более новая версия).
+
 ### Running the Bot
 ```bash
 # Install dependencies

@@ -81,7 +81,9 @@ export class TelegramStreamSink {
     try {
       const message = ephemeralReceiverUserId
         ? await ctx.reply(thinkingText, {
-            receiver_user_id: ephemeralReceiverUserId,
+            ephemeral_message_parameters: {
+              receiver_user_id: ephemeralReceiverUserId,
+            },
             ...(ctx.msg?.ephemeral_message_id
               ? {
                   reply_parameters: {

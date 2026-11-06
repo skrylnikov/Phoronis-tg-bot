@@ -170,6 +170,7 @@ function summarizeSubscriptions<
     getPlanRank(current.plan) > getPlanRank(highest.plan) ? current : highest,
   );
   const endsAt = subscriptions.reduce(
+    // biome-ignore lint/complexity/useMathMinMax: Preserve the Date instance; Math.max returns a number.
     (latest, current) => (current.endsAt > latest ? current.endsAt : latest),
     subscriptions[0].endsAt,
   );
